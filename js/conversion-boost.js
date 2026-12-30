@@ -50,15 +50,16 @@
   overlay.querySelector('.exit-modal__no').addEventListener('click', function () { cerrarPopup(); track('popup_descuento_rechazado'); });
   cta.addEventListener('click', function () { track('popup_descuento_clic'); });
   overlay.addEventListener('click', function (e) { if (e.target === overlay) { cerrarPopup(); track('popup_descuento_cerrado'); } });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarPopup(); });
 
-  function cerrarPopup() { overlay.classList.remove('exit-modal--open'); }
+  var dialogo = window.crearDialogo(overlay, 'exit-modal--open');
+
+  function cerrarPopup() { dialogo.cerrar(); }
 
   function mostrarPopup(origen) {
-    if (mostrado || convertido) return;
+    if (mostrado || convertido || document.querySelector('.lightbox--open, .modal-overlay.active, .nav__links--open')) return;
     mostrado = true;
     try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
-    overlay.classList.add('exit-modal--open');
+    dialogo.abrir();
     track('popup_descuento_visto', { origen: origen });
   }
 

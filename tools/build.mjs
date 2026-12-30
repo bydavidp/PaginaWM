@@ -19,15 +19,12 @@ const DIST = path.join(ROOT, 'dist');
 
 const CSS_ENTRY = 'css/style.css';
 const JS_ENTRIES = [
-  'js/anime-loader.js',
   'js/animations.js',
-  'js/particles.js',
   'js/script.js',
   'js/config.js',
-  'js/analytics.js'
+  'js/analytics.js',
+  'js/conversion-boost.js'
 ];
-/** Se copian sin tocar: ya vienen minificados de fábrica. */
-const JS_VENDOR = ['js/vendor/anime.min.js'];
 const STATIC_DIRS = ['img', 'fonts'];
 const STATIC_FILES = ['favicon.ico', 'robots.txt', 'sitemap.xml', '_headers', '.nojekyll'];
 
@@ -108,7 +105,7 @@ async function copyStatic() {
     await copyDir(dir);
   }
 
-  for (const file of [...STATIC_FILES, ...JS_VENDOR]) {
+  for (const file of STATIC_FILES) {
     try {
       await cp(path.join(ROOT, file), path.join(DIST, file), { recursive: true });
     } catch {
@@ -137,11 +134,6 @@ async function stampHtml(pages, version) {
     }
     await writeFile(file, html.replaceAll('__V__', version));
   }
-
-  /* anime-loader.js arma la ruta del vendor desde JavaScript. */
-  const loader = path.join(DIST, 'js', 'anime-loader.min.js');
-  const code = await readFile(loader, 'utf8');
-  await writeFile(loader, code.replace(/anime\.min\.js\?v=[\w.-]+/g, `anime.min.js?v=${version}`));
 }
 
 /** Comprueba que toda referencia local del HTML existe dentro de dist/. */
@@ -199,8 +191,7 @@ async function main() {
 
   const version = await buildVersion([
     ...generated,
-    path.join(DIST, 'css', 'style.min.css'),
-    ...JS_VENDOR.map((file) => path.join(DIST, file))
+    path.join(DIST, 'css', 'style.min.css')
   ]);
   await stampHtml(pages, version);
   console.log(`🔖 Versión de assets: v=${version}\n`);

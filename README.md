@@ -9,7 +9,6 @@
   <img alt="HTML5" src="https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white" />
   <img alt="CSS3" src="https://img.shields.io/badge/CSS3-1572B6?style=flat-square&logo=css3&logoColor=white" />
   <img alt="JavaScript" src="https://img.shields.io/badge/JS-F7DF1E?style=flat-square&logo=javascript&logoColor=black" />
-  <img alt="Anime.js" src="https://img.shields.io/badge/Anime.js-3.2.1-red?style=flat-square" />
   <img alt="Formspree" src="https://img.shields.io/badge/Formspree-activo-blue?style=flat-square" />
   <img alt="Schema.org" src="https://img.shields.io/badge/Schema.org-JSON--LD-37a779?style=flat-square" />
   <img alt="SEO" src="https://img.shields.io/badge/SEO-local%20Cali-orange?style=flat-square" />
@@ -40,13 +39,12 @@ PaginaWM/
 │   └── style.css                       # Tokens, componentes, responsive (mobile-first)
 │
 ├── js/
-│   ├── animations.js                   # Motor de animaciones (Anime.js + IntersectionObserver)
-│   ├── particles.js                    # Niebla de fumigación y partículas del hero
-│   ├── anime-loader.js                 # Carga Anime.js durante tiempo ocioso
+│   ├── animations.js                   # Volver arriba, modal de servicio, FAQ y cookies
+│   ├── conversion-boost.js             # Popup de salida con oferta
 │   ├── script.js                       # Menú, testimonios, formulario, cotizador, galería
 │   ├── config.js                       # ID de GA4 y datos de contacto
 │   ├── analytics.js                    # Eventos de conversión (WhatsApp, cotizador, formulario)
-│   └── vendor/anime.min.js             # Anime.js 3.2.1 autoalojado
+│   └── particles.js, anime-loader.js, vendor/  # Sin uso: ninguna página los carga
 │
 ├── tools/
 │   ├── build.mjs                       # Build: minifica con esbuild y genera dist/
@@ -101,7 +99,7 @@ npm run check:dist # verifica que no falte ningún asset en el build
 | Estructura | HTML5 semántico + Open Graph + schema.org JSON-LD |
 | Estilos | CSS3 con variables, clamp() y mobile-first |
 | Interactividad | JavaScript vanilla sin frameworks |
-| Animaciones | Anime.js 3.2.1 autoalojado, bajo demanda en tiempo ocioso |
+| Animaciones | CSS; el contenido nunca depende de ellas para verse |
 | Tipografía | Inter variable autoalojada (woff2) |
 | Formulario | Formspree con validación client-side |
 | Mapas | Google Maps Embed (iframe) |
@@ -153,38 +151,26 @@ Las fotos de contenido se sirven desde `<picture>` con AVIF, WebP y JPEG de resp
 Las galerías usan las miniaturas y originales en `srcset`; solo la imagen principal del
 hero se carga de forma eager. Al agregar fotos, conserva los JPEG existentes y crea
 sus variantes `.avif` y `.webp` junto a cada original y miniatura para mantener la
-mejora en formatos compatibles. Anime.js y las partículas se difieren a tiempo ocioso;
-con `prefers-reduced-motion`, el sitio omite sus animaciones y muestra los contadores
-sin movimiento.
+mejora en formatos compatibles. Con `prefers-reduced-motion`, el sitio
+omite sus animaciones.
 
 ### Animaciones
 
 | Animación | Tecnología |
 |-----------|-----------|
-| Niebla de fumigación en hero | Canvas 2D (inicio en tiempo ocioso) |
-| Ondas de pulso expansivas | DOM dinámico + Anime.js timeline |
-| Parallax 3D en hover | Perspectiva + mousemove |
-| Orbes flotantes con glow | keyframes + backdrop-filter |
-| Tarjetas con tilt 3D | mousemove · rotateX/Y |
-| Contadores elásticos | elastic easing |
-| SVGs auto-dibujables | stroke-dasharray + IntersectionObserver |
-| Partículas al mover el cursor | requestAnimationFrame |
-| Transición entre páginas | Overlay fullscreen |
-| Parallax por scroll | Scroll-listener pasivo |
-| Hover glow en tablas | Anime.js backgroundColor |
+| Entrada de las fotos del hero | keyframes CSS |
+| Cambio de precio del cotizador | requestAnimationFrame |
+| Estados hover y apertura de diálogos | transiciones CSS |
 
 ### Componentes
 
-- **Navbar** dinámico con cambio de color por scroll
+- **Navbar** fijo, oscuro en toda la página
 - **Menú móvil premium** fullscreen con entrada escalonada
-- **Barra de progreso** fija de lectura
 - **Botón volver arriba** con entrada animada
-- **WhatsApp flotante** con pulso y mensaje contextual seg?n la secci?n; barra m?vil fija con Llamar y WhatsApp
-- **Loader** de entrada con logo animado
+- **WhatsApp flotante** con mensaje contextual seg?n la secci?n; barra m?vil fija con Llamar y WhatsApp
 - **Cookie consent** con localStorage
 - **FAQ accordion** toggle único
-- **Botones magnéticos** (efecto imán)
-- **Carrusel de testimonios** con autoplay
+- **Testimonios** en tres columnas; carrusel manual en móvil
 - **Accesibilidad**: alt texts, aria-labels, focus-visible, touch targets ≥ 44px
 
 ---
@@ -208,25 +194,17 @@ sin movimiento.
 
 ```
 animations.js
-├── Helpers: el(), els(), onVisibleEach(), observeElements()
-├── 25+ animaciones temáticas organizadas por número
-├── 4 animaciones 3D interactivas
-├── Componentes UX: loader, WhatsApp, progress bar, back-to-top
-├── Features premium: modal, FAQ, cookie, transiciones, magnéticos
-├── Red de seguridad: contenido visible aunque fallen las animaciones
+├── Volver arriba, modal de servicio, FAQ y cookies
 └── initAnimations() → entry point
 
 script.js
+├── crearDialogo(): foco y Escape de modal, lightbox y popup
 ├── Menú hamburguesa responsive
-├── Carrusel de testimonios con autoplay
+├── Carrusel de testimonios (móvil)
 ├── Validación de formulario + Formspree
 ├── Cotizador con precios y enlace a WhatsApp
 ├── Galería con filtros y lightbox (teclado incluido)
-├── Smooth scroll para anclas
-└── Ranura del loader
-
-particles.js
-└── Niebla de fumigación y partículas del hero (canvas)
+└── Smooth scroll para anclas
 ```
 
 ---
@@ -258,8 +236,7 @@ El código fuente (raíz del repo) se mantiene legible: los HTML apuntan a
 | `npm run check:dist` / `audit:dist` | Lo mismo, sobre el build |
 
 El build calcula un hash de contenido (`?v=xxxxxxxx`) y lo aplica a todas las
-referencias, incluida la del `vendor/anime.min.js` que carga `anime-loader.js`,
-así que no hay que subir versiones a mano en `dist/`.
+referencias, así que no hay que subir versiones a mano en `dist/`.
 
 ---
 
