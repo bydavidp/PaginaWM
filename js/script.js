@@ -3,6 +3,48 @@
    Navegación, testimonios, formularios, init
    ═══════════════════════════════════════ */
 
+/* ══ DIÁLOGOS ══ */
+
+/**
+ * @description Abre y cierra un diálogo modal llevando el foco adentro,
+ * reteniéndolo con Tab y devolviéndolo al cerrar. Escape cierra.
+ */
+window.crearDialogo = function crearDialogo(overlay, claseAbierto, alCerrar) {
+  let previo = null;
+
+  function teclas(e) {
+    if (e.key === 'Escape') { cerrar(); return; }
+    if (e.key !== 'Tab') return;
+    const focos = Array.from(overlay.querySelectorAll('a[href], button:not([disabled])'))
+      .filter((n) => n.offsetParent !== null);
+    if (!focos.length) return;
+    const primero = focos[0];
+    const ultimo = focos[focos.length - 1];
+    if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+    else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
+  }
+
+  function abrir() {
+    if (overlay.classList.contains(claseAbierto)) return;
+    previo = document.activeElement;
+    overlay.classList.add(claseAbierto);
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', teclas);
+    overlay.querySelector('button')?.focus({ preventScroll: true });
+  }
+
+  function cerrar() {
+    if (!overlay.classList.contains(claseAbierto)) return;
+    overlay.classList.remove(claseAbierto);
+    document.body.style.overflow = '';
+    document.removeEventListener('keydown', teclas);
+    if (previo && previo.isConnected) previo.focus({ preventScroll: true });
+    if (alCerrar) alCerrar();
+  }
+
+  return { abrir, cerrar };
+};
+
 /* ══ HAMBURGER MENU ══ */
 
 /**
@@ -30,6 +72,14 @@ function initMobileMenu() {
     }
   });
 
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || toggle.getAttribute('aria-expanded') !== 'true') return;
+    toggle.setAttribute('aria-expanded', 'false');
+    menu.classList.remove('nav__links--open');
+    document.body.style.overflow = '';
+    toggle.focus();
+  });
+
   const links = menu.querySelectorAll('a');
   links.forEach((link) => {
     link.addEventListener('click', () => {
@@ -43,7 +93,8 @@ function initMobileMenu() {
 /* ══ TESTIMONIALS CAROUSEL ══ */
 
 /**
- * @description Inicializa el carrusel de testimonios con auto-rotación
+ * @description Carrusel de testimonios en móvil. En escritorio el CSS los
+ * muestra todos a la vez y los controles se ocultan.
  */
 function initTestimonials() {
   const track = document.querySelector('.testimonials__track');
@@ -55,20 +106,16 @@ function initTestimonials() {
   const slides = track.querySelectorAll('.testimonial');
   const total = slides.length;
   let currentIndex = 0;
-  let autoplayInterval = null;
-  const AUTOPLAY_DELAY = 5000;
+  const enCarrusel = window.matchMedia('(max-width: 899px)');
 
   if (!total) return;
 
   function goTo(index) {
     currentIndex = ((index % total) + total) % total;
-    track.style.transform = `translateX(-${currentIndex * 100}%)`;
+    track.style.transform = enCarrusel.matches ? `translateX(-${currentIndex * 100}%)` : '';
 
-    /* La tarjeta activa se enfoca; las demás pierden opacidad y blur
-       para dar sensación de profundidad al cambiar. */
     slides.forEach((slide, i) => {
-      const activo = i === currentIndex;
-      slide.classList.toggle('testimonial--active', activo);
+      const activo = !enCarrusel.matches || i === currentIndex;
       slide.setAttribute('aria-hidden', activo ? 'false' : 'true');
     });
 
@@ -88,18 +135,6 @@ function initTestimonials() {
     goTo(currentIndex - 1);
   }
 
-  function startAutoplay() {
-    stopAutoplay();
-    autoplayInterval = setInterval(next, AUTOPLAY_DELAY);
-  }
-
-  function stopAutoplay() {
-    if (autoplayInterval) {
-      clearInterval(autoplayInterval);
-      autoplayInterval = null;
-    }
-  }
-
   if (dotsContainer) {
     slides.forEach((_, i) => {
       const dot = document.createElement('button');
@@ -108,7 +143,6 @@ function initTestimonials() {
       if (i === 0) dot.classList.add('testimonials__dot--active');
       dot.addEventListener('click', () => {
         goTo(i);
-        startAutoplay();
       });
       dotsContainer.appendChild(dot);
     });
@@ -117,24 +151,17 @@ function initTestimonials() {
   if (prevBtn) {
     prevBtn.addEventListener('click', () => {
       prev();
-      startAutoplay();
     });
   }
 
   if (nextBtn) {
     nextBtn.addEventListener('click', () => {
       next();
-      startAutoplay();
     });
   }
 
-  track.addEventListener('mouseenter', stopAutoplay, { passive: true });
-  track.addEventListener('mouseleave', startAutoplay, { passive: true });
-  track.addEventListener('focusin', stopAutoplay, { passive: true });
-  track.addEventListener('focusout', startAutoplay, { passive: true });
-
+  enCarrusel.addEventListener('change', () => goTo(currentIndex));
   goTo(0);
-  startAutoplay();
 }
 
 /* ══ FORM VALIDATION ══ */
@@ -176,6 +203,7 @@ function validateField(field) {
       : 'form__input--error';
     field.classList.add(errorClass);
   }
+  field.setAttribute('aria-invalid', String(!isValid));
 
   if (errorEl) {
     errorEl.textContent = message;
@@ -273,7 +301,7 @@ function initFormValidation() {
     } catch {
       if (statusEl) {
         statusEl.className = 'form__status form__status--visible form__status--error';
-        statusEl.textContent = 'Ocurrió un error al enviar. Intenta de nuevo.';
+        statusEl.textContent = 'No se pudo enviar la solicitud. Revisa tu conexión e intenta de nuevo, o escríbenos por WhatsApp.';
       }
     } finally {
       if (submitBtn) {
@@ -367,32 +395,23 @@ function initCotizador() {
      Cancela la animación anterior para que un cambio rápido de servicio
      no deje un precio viejo escrito en pantalla. */
   function pintarPrecio(total, animar) {
-    if (animacionPrecio) {
-      animacionPrecio.pause();
-      animacionPrecio = null;
-    }
+    cancelAnimationFrame(animacionPrecio);
 
-    if (!animar || movimientoReducido || typeof anime !== 'function' || !precioMostrado) {
+    if (!animar || movimientoReducido || !precioMostrado) {
       precioMostrado = total;
       precioEl.textContent = formatear(total);
       return;
     }
 
     const desde = precioMostrado;
-    animacionPrecio = anime({
-      targets: { valor: desde },
-      valor: total,
-      duration: 550,
-      easing: 'easeOutCubic',
-      update: (anim) => {
-        precioEl.textContent = formatear(anim.animations[0].currentValue);
-      },
-      complete: () => {
-        precioMostrado = total;
-        precioEl.textContent = formatear(total);
-        animacionPrecio = null;
-      }
-    });
+    const inicio = performance.now();
+    const paso = (ahora) => {
+      const p = Math.min(1, Math.max(0, (ahora - inicio) / 300));
+      precioMostrado = desde + (total - desde) * (1 - Math.pow(1 - p, 3));
+      precioEl.textContent = formatear(precioMostrado);
+      if (p < 1) animacionPrecio = requestAnimationFrame(paso);
+    };
+    animacionPrecio = requestAnimationFrame(paso);
   }
 
   function actualizar({ animar = false } = {}) {
@@ -516,6 +535,25 @@ function initGaleria() {
     }
   }
 
+  /* ── Resumen: al entrar se muestran las primeras y un botón para el resto ── */
+  const grid = document.getElementById('galeria-grid');
+  const RESUMEN = 9;
+  let verTodas = null;
+  if (grid && items.length > RESUMEN) {
+    verTodas = document.createElement('button');
+    verTodas.type = 'button';
+    verTodas.className = 'btn btn--secondary-dark galeria__mas';
+    verTodas.textContent = `Ver los ${items.length} trabajos`;
+    grid.classList.add('galeria__grid--resumen');
+    grid.after(verTodas);
+    verTodas.addEventListener('click', () => {
+      grid.classList.remove('galeria__grid--resumen');
+      verTodas.remove();
+      verTodas = null;
+      items[RESUMEN].focus({ preventScroll: true });
+    });
+  }
+
   /* ── Filtros por categoría ── */
   filtros.forEach(btn => {
     btn.addEventListener('click', () => {
@@ -525,48 +563,20 @@ function initGaleria() {
         b.classList.toggle('galeria__filter-btn--active', activo);
         b.setAttribute('aria-pressed', activo ? 'true' : 'false');
       });
-      const visibles = [];
+      if (verTodas) {
+        grid.classList.toggle('galeria__grid--resumen', filter === 'all');
+        verTodas.hidden = filter !== 'all';
+      }
 
       items.forEach(item => {
         const visible = filter === 'all' || item.dataset.categoria === filter;
         if (visible) {
           item.style.display = '';
-          visibles.push(item);
         } else {
           pausarVideo(item);
           item.style.display = 'none';
         }
       });
-
-      const movimientoReducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      if (typeof anime === 'function' && !movimientoReducido) {
-        anime.remove(visibles);
-        visibles.forEach(item => {
-          item.style.opacity = '0';
-          item.style.transform = 'translateY(14px) scale(0.94)';
-        });
-        anime({
-          targets: visibles,
-          opacity: [0, 1],
-          translateY: [14, 0],
-          scale: [0.94, 1],
-          duration: 520,
-          delay: anime.stagger(50),
-          easing: 'easeOutCubic',
-          complete: () => {
-            visibles.forEach(item => {
-              item.style.opacity = '';
-              item.style.transform = '';
-            });
-          }
-        });
-      } else {
-        visibles.forEach(item => {
-          item.style.opacity = '';
-          item.style.transform = '';
-        });
-      }
     });
   });
 
@@ -574,6 +584,11 @@ function initGaleria() {
   videos.forEach(item => {
     const video = item.querySelector('.galeria__video');
     if (!video) return;
+    item.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      item.click();
+    });
     item.addEventListener('click', () => {
       if (video.paused) {
         videos.forEach(pausarVideo);
@@ -592,8 +607,12 @@ function initGaleria() {
   /* ── Lightbox ── */
   if (!lightbox || !lightboxImg) return;
 
+  const dialogo = window.crearDialogo(lightbox, 'lightbox--open', () => {
+    document.removeEventListener('keydown', onKeydown);
+  });
+
   function fotosVisibles() {
-    return fotos.filter(it => it.style.display !== 'none');
+    return fotos.filter(it => it.offsetParent !== null);
   }
 
   function pintar(item) {
@@ -613,19 +632,11 @@ function initGaleria() {
     const i = visibles.indexOf(item);
     currentIndex = i < 0 ? 0 : i;
     pintar(item);
-    lightbox.classList.add('lightbox--open');
-    document.body.style.overflow = 'hidden';
+    dialogo.abrir();
     document.addEventListener('keydown', onKeydown);
   }
 
-  function closeLightbox() {
-    lightbox.classList.remove('lightbox--open');
-    document.body.style.overflow = '';
-    document.removeEventListener('keydown', onKeydown);
-  }
-
   function onKeydown(e) {
-    if (e.key === 'Escape') closeLightbox();
     if (e.key === 'ArrowLeft') navigate(-1);
     if (e.key === 'ArrowRight') navigate(1);
   }
@@ -647,10 +658,10 @@ function initGaleria() {
     });
   });
 
-  document.querySelector('.lightbox__close')?.addEventListener('click', closeLightbox);
+  document.querySelector('.lightbox__close')?.addEventListener('click', dialogo.cerrar);
   document.querySelector('.lightbox__nav--prev')?.addEventListener('click', () => navigate(-1));
   document.querySelector('.lightbox__nav--next')?.addEventListener('click', () => navigate(1));
-  lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
+  lightbox.addEventListener('click', (e) => { if (e.target === lightbox) dialogo.cerrar(); });
 }
 
 /* ══ WHATSAPP CONTEXTUAL ══ */
@@ -707,38 +718,7 @@ function init() {
   initGaleria();
   initContextualWhatsApp();
 
-  if (typeof initAnimations === 'function') {
-    const revealContent = () => {
-      document.querySelectorAll('.animate, .animate--left, .animate--right, .animate--scale, .animate--up')
-        .forEach((el) => el.classList.add('visible'));
-    };
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion || typeof anime === 'function' || window.animeLoadState === 'failed') {
-      initAnimations();
-    } else {
-      let initialized = false;
-      const initialize = () => {
-        if (initialized) return;
-        initialized = true;
-        window.removeEventListener('animejsready', initialize);
-        window.removeEventListener('animejsfailed', initialize);
-        initAnimations();
-      };
-      revealContent();
-      window.addEventListener('animejsready', initialize, { once: true });
-      window.addEventListener('animejsfailed', initialize, { once: true });
-      window.setTimeout(initialize, 4000);
-    }
-  }
-
-  /* ocultar loader después de inicializar todo */
-  setTimeout(() => {
-    const loader = document.getElementById('pageLoader');
-    if (loader) {
-      loader.classList.add('hidden');
-      setTimeout(() => loader.remove(), 520);
-    }
-  }, 300);
+  if (typeof initAnimations === 'function') initAnimations();
 }
 
 document.addEventListener('DOMContentLoaded', init);
